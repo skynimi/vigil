@@ -371,11 +371,15 @@ impl Studio {
             label(ui, "Performance preset");
             let selected = SIZES.iter().position(|n| *n == self.opts.size).unwrap_or(1);
             let names = [
+                #[cfg(target_os = "macos")]
+                "Turbo   ·   256 px",
                 "Speed   ·   320 px",
                 "Balanced   ·   416 px",
                 "Detail   ·   512 px",
                 "Precision   ·   640 px",
             ];
+            #[cfg(target_os = "macos")]
+            let names: [&str; SIZES.len()] = names;
             ComboBox::from_id_salt("size")
                 .selected_text(names[selected])
                 .width(ui.available_width())

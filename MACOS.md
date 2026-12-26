@@ -1,6 +1,6 @@
 # Vigil 1.2.0 for Mac
 
-The universal build targets Apple silicon and Intel Macs running **macOS 13.3 or later**. It includes the model, both CPU architectures of ONNX Runtime 1.22.0 and the FFmpeg 7.1 helper. No Homebrew, Rust installation or network connection is required to run the packaged app.
+The original 1.2.0 universal ZIP includes ONNX Runtime 1.22.0, which can [abort at shutdown on macOS](https://github.com/microsoft/onnxruntime/issues/24579). Build from this branch to use ONNX Runtime 1.23.2 and the corrected five-preset menu. The native build targets macOS 13.3 or later and includes the model and FFmpeg 7.1. No Homebrew, Rust installation or network connection is required to run the packaged app.
 
 ## Install and use
 
@@ -24,7 +24,7 @@ The script verifies the bundled model and downloads and verifies dependencies by
 
 ## Verify on macOS
 
-From the source directory, this optional check runs on an installed bundle without activating the camera.
+The build runs this check before packaging. To repeat it on an installed bundle without activating the camera, run the following from the source directory.
 
 ```bash
 bash macos/check.sh /Applications/Vigil.app
@@ -34,7 +34,7 @@ It verifies the code signature and Info.plist, synthesizes a test frame, runs th
 
 ## Verification limits
 
-The Mac build was cross-compiled on Windows. The binaries, resource layout and integrity of signed pages were checked there. The Windows signing utility reported a missing CMS value when asked to verify a trial ad hoc bundle. An independent check of the final app verified the signed page hashes and resource entries for both architectures. This check cannot confirm Gatekeeper acceptance. No physical Mac or macOS runner was available for a native launch, Apple signature validation, camera permissions, recording, Core ML execution or FPS measurements. The Windows results in BENCHMARKS.md describe a different platform. The Mac package should be treated as a test build until those checks pass.
+The native Apple silicon build passed signature verification, CPU inference, PNG export, MP4 decoding and clean shutdown on an M2 MacBook Air running macOS 27.0.1. These tests do not establish Intel compatibility, Gatekeeper acceptance or performance on other Macs. The Windows results in BENCHMARKS.md describe a different platform.
 
 The [AVFoundation input](https://ffmpeg.org/ffmpeg-devices.html#avfoundation) and [ONNX Runtime Core ML provider](https://onnxruntime.ai/docs/execution-providers/CoreML-ExecutionProvider.html) are platform-specific. The tracker, filters, model, overlay logic and recording timeline are shared with Windows. Licensing and model attribution are in README.md and the bundle’s Contents/Resources folder.
 
