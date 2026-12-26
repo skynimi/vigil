@@ -20,7 +20,7 @@ Install Xcode Command Line Tools with `xcode-select --install` and a current sta
 bash macos/build.sh
 ```
 
-The script downloads and verifies the model and dependencies by SHA-256, runs tests, compiles an optimized executable for the current architecture, assembles a fresh bundle, signs it locally and asks Apple’s codesign to verify it. The script prints the app path and creates a ZIP in `dist/`. Building under Rosetta targets Intel. For Apple silicon, use a native terminal and a matching Rust toolchain. The Windows build script is separate.
+The script verifies the bundled model and downloads and verifies dependencies by SHA-256, runs tests, compiles an optimized executable for the current architecture, assembles a fresh bundle, signs it locally and asks Apple’s codesign to verify it. The script prints the app path and creates a ZIP in `dist/`. Building under Rosetta targets Intel. For Apple silicon, use a native terminal and a matching Rust toolchain. The Windows build script is separate.
 
 ## Verify on macOS
 

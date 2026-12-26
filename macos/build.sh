@@ -15,11 +15,8 @@ fetch() {
     mv "$path.part" "$path"
   fi
 }
-model_sha=01d7aa04e4f6a21784ec5dee4b8377d4bd83bec2b85078c99815ec3d3093d49e
-if ! echo "$model_sha  runtime/yolo.onnx" | shasum -a 256 -c - >/dev/null 2>&1; then
-  fetch yolo.onnx https://huggingface.co/unileon-robotics/YOLO8-ONNX/resolve/66e5888954d3454da709847e77b36df31f756aa9/dynamic/yolov8n.onnx "$model_sha"
-  cp "$cache/yolo.onnx" runtime/yolo.onnx
-fi
+echo "05c7d0598f735fb9b74c0ac0074cf0142347448949209358a520cfd94ad73a54  yolov8n-oiv7.onnx" | shasum -a 256 -c -
+cp yolov8n-oiv7.onnx runtime/yolo.onnx
 fetch ort.tgz https://github.com/microsoft/onnxruntime/releases/download/v1.22.0/onnxruntime-osx-universal2-1.22.0.tgz cfa6f6584d87555ed9f6e7e8a000d3947554d589efe3723b8bfa358cd263d03c
 ort=onnxruntime-osx-universal2-1.22.0
 tar -xOf "$cache/ort.tgz" "$ort/lib/libonnxruntime.1.22.0.dylib" > runtime/libonnxruntime.dylib

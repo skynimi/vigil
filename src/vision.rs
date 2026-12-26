@@ -12,89 +12,9 @@ pub const ACCELERATOR: &str = if cfg!(target_os = "macos") {
 const HAS_ACCELERATOR: bool = cfg!(any(windows, target_os = "macos"));
 use std::time::Instant;
 
-pub const CLASSES: [&str; 80] = [
-    "person",
-    "bicycle",
-    "car",
-    "motorcycle",
-    "airplane",
-    "bus",
-    "train",
-    "truck",
-    "boat",
-    "traffic light",
-    "fire hydrant",
-    "stop sign",
-    "parking meter",
-    "bench",
-    "bird",
-    "cat",
-    "dog",
-    "horse",
-    "sheep",
-    "cow",
-    "elephant",
-    "bear",
-    "zebra",
-    "giraffe",
-    "backpack",
-    "umbrella",
-    "handbag",
-    "tie",
-    "suitcase",
-    "frisbee",
-    "skis",
-    "snowboard",
-    "sports ball",
-    "kite",
-    "baseball bat",
-    "baseball glove",
-    "skateboard",
-    "surfboard",
-    "tennis racket",
-    "bottle",
-    "wine glass",
-    "cup",
-    "fork",
-    "knife",
-    "spoon",
-    "bowl",
-    "banana",
-    "apple",
-    "sandwich",
-    "orange",
-    "broccoli",
-    "carrot",
-    "hot dog",
-    "pizza",
-    "donut",
-    "cake",
-    "chair",
-    "couch",
-    "potted plant",
-    "bed",
-    "dining table",
-    "toilet",
-    "tv",
-    "laptop",
-    "mouse",
-    "remote",
-    "keyboard",
-    "cell phone",
-    "microwave",
-    "oven",
-    "toaster",
-    "sink",
-    "refrigerator",
-    "book",
-    "clock",
-    "vase",
-    "scissors",
-    "teddy bear",
-    "hair drier",
-    "toothbrush",
-];
-pub const SIZES: [usize; 4] = [320, 416, 512, 640];
+include!("classes.rs");
+const CHANNELS: usize = CLASSES.len() + 4;
+pub const SIZES: [usize; 5] = [256, 320, 416, 512, 640];
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct Options {
@@ -110,9 +30,9 @@ impl Default for Options {
         Self {
             size: 320,
             cpu: true,
-            confidence: 0.4,
+            confidence: 0.20,
             iou: 0.45,
-            enabled: vec![true; 80],
+            enabled: vec![true; CLASSES.len()],
             camera: String::new(),
         }
     }
@@ -120,10 +40,15 @@ impl Default for Options {
 impl Options {
     pub fn valid(&self) -> bool {
         SIZES.contains(&self.size)
-            && self.enabled.len() == 80
+            && self.enabled.len() == CLASSES.len()
             && (0.05..=0.95).contains(&self.confidence)
             && (0.05..=0.95).contains(&self.iou)
     }
+}
+
+// Preserve the full 16:9 image and pad only to the network stride.
+pub fn height(n: usize) -> usize {
+    (n * H / W).next_multiple_of(32)
 }
 
 // All camera sources are normalized to 16:9 before this step. Precompute
@@ -133,6 +58,7 @@ struct Input {
     top: usize,
     map: Vec<(usize, f32)>,
     data: Vec<f32>,
+    best: Vec<(usize, f32)>,
 }
 impl Input {
     fn new(n: usize) -> Self {
@@ -144,15 +70,16 @@ impl Input {
             .collect();
         Self {
             n,
-            top: (n - n * H / W) / 2,
+            top: (height(n) - n * H / W) / 2,
             map,
-            data: vec![114. / 255.; 3 * n * n],
+            best: Vec::new(),
+            data: vec![114. / 255.; 3 * n * height(n)],
         }
     }
     fn prepare(&mut self, pixels: &[u8]) {
         let n = self.n;
-        let (red, gb) = self.data.split_at_mut(n * n);
-        let (green, blue) = gb.split_at_mut(n * n);
+        let (red, gb) = self.data.split_at_mut(n * height(n));
+        let (green, blue) = gb.split_at_mut(n * height(n));
         for y in 0..n * H / W {
             let py = (y as f32 + 0.5) * W as f32 / n as f32 - 0.5;
             let row = py as usize * W * 3;
@@ -171,23 +98,25 @@ impl Input {
         }
     }
     fn decode(
-        &self,
+        &mut self,
         data: &[f32],
         opts: &Options,
         candidates: &mut Vec<Detection>,
     ) -> Vec<Detection> {
-        let count = data.len() / 84;
+        let count = data.len() / CHANNELS;
         let scale = W as f32 / self.n as f32;
         candidates.clear();
-        for i in 0..count {
-            let (mut class, mut score) = (0, 0.);
-            for c in 0..80 {
-                let v = data[(4 + c) * count + i];
-                if v > score {
-                    class = c;
-                    score = v;
+        // Scan contiguous class planes, retaining winners in reusable storage.
+        self.best.resize(count, (0, 0.));
+        self.best.fill((0, 0.));
+        for (c, plane) in data[4 * count..].chunks_exact(count).enumerate() {
+            for (winner, &v) in self.best.iter_mut().zip(plane) {
+                if v > winner.1 {
+                    *winner = (c, v);
                 }
             }
+        }
+        for (i, &(class, score)) in self.best.iter().enumerate() {
             if score < opts.confidence || !opts.enabled[class] || score > 1. {
                 continue;
             }
@@ -213,10 +142,14 @@ impl Input {
         candidates.sort_unstable_by(|a, b| b.score.total_cmp(&a.score));
         let mut keep: Vec<Detection> = Vec::with_capacity(16);
         for d in candidates.iter().take(3000) {
-            if !keep
-                .iter()
-                .any(|k| k.class == d.class && iou(k.bbox, d.bbox) > opts.iou)
-            {
+            if !keep.iter().any(|k| {
+                let overlap = iou(k.bbox, d.bbox);
+                if k.class == d.class {
+                    overlap > opts.iou
+                } else {
+                    overlap > 0.85 && related(CLASSES[k.class], CLASSES[d.class])
+                }
+            }) {
                 keep.push(d.clone());
                 if keep.len() == 100 {
                     break;
@@ -227,6 +160,15 @@ impl Input {
     }
 }
 
+fn related(a: &str, b: &str) -> bool {
+    let group = |name: &str| match name {
+        "person" | "boy" | "girl" | "man" | "woman" => 1,
+        "vehicle" | "land vehicle" | "van" | "car" | "bus" | "truck" | "taxi" => 2,
+        _ => 0,
+    };
+    group(a) != 0 && group(a) == group(b)
+}
+
 fn session(n: usize, accelerated: bool) -> Result<Session> {
     let threads = std::thread::available_parallelism().map_or(2, |v| v.get().min(4));
     let mut b = Session::builder()?
@@ -234,7 +176,7 @@ fn session(n: usize, accelerated: bool) -> Result<Session> {
         .with_parallel_execution(false)?
         .with_dimension_override("batch", 1)?
         .with_dimension_override("width", n as i64)?
-        .with_dimension_override("height", n as i64)?;
+        .with_dimension_override("height", height(n) as i64)?;
     if accelerated {
         #[cfg(target_os = "macos")]
         {
@@ -332,14 +274,15 @@ impl Detector {
     }
     fn run(&mut self, opts: &Options) -> Result<(Vec<Detection>, f32)> {
         let n = self.input.n;
-        let tensor = TensorRef::from_array_view(([1usize, 3, n, n], self.input.data.as_slice()))?;
+        let tensor =
+            TensorRef::from_array_view(([1usize, 3, height(n), n], self.input.data.as_slice()))?;
         let start = Instant::now();
         let out = self.model.run(ort::inputs![tensor])?;
         let ms = start.elapsed().as_secs_f32() * 1000.;
         ensure!(out.len() > 0, "Missing YOLO output");
         let (shape, data) = out[0].try_extract_tensor::<f32>()?;
         ensure!(
-            shape.len() == 3 && shape[0] == 1 && shape[1] == 84 && shape[2] > 0,
+            shape.len() == 3 && shape[0] == 1 && shape[1] == CHANNELS as i64 && shape[2] > 0,
             "Unexpected YOLO output {shape:?}"
         );
         let mut objects = self.input.decode(data, opts, &mut self.candidates);
@@ -380,24 +323,35 @@ mod tests {
         for n in SIZES {
             let mut input = Input::new(n);
             input.prepare(&[255, 0, 0].repeat(W * H));
-            assert_eq!(input.data[0], 114. / 255.);
-            assert!((input.data[n * n / 2] - 1.).abs() < 1e-5);
-            assert_eq!(input.data[n * n * 3 / 2], 0.);
+            assert_eq!(input.data.len(), 3 * n * height(n));
+            if input.top > 0 {
+                assert_eq!(input.data[0], 114. / 255.);
+            }
+            assert!((input.data[n * height(n) / 2] - 1.).abs() < 1e-5);
+            assert_eq!(input.data[n * height(n) * 3 / 2], 0.);
         }
+    }
+    #[test]
+    fn overlapping_labels() {
+        assert!(related("man", "person"));
+        assert!(related("bus", "van"));
+        assert!(!related("bus", "wheel"));
+        assert!(!related("person", "car"));
     }
     #[test]
     fn mapping_nms_and_filter() {
         let mut opts = Options::default();
-        let mut data = vec![0.; 84 * 3];
-        for (i, v) in [160., 160., 320., 180.].iter().enumerate() {
+        let mut data = vec![0.; CHANNELS * 3];
+        for (i, v) in [160., 96., 320., 180.].iter().enumerate() {
             data[i * 3..i * 3 + 3].fill(*v)
         }
         data[12] = 0.8;
         data[13] = 0.9;
-        data[17] = 0.7;
+        data[CHANNELS * 3 - 1] = 0.7;
         let run = |o: &Options| Input::new(320).decode(&data, o, &mut vec![]);
         let d = run(&opts);
         assert_eq!(d.len(), 2);
+        assert_eq!(d[1].class, 600);
         assert_eq!(d[0].score, 0.9);
         assert_eq!(d[0].bbox, [0., 0., 1280., 720.]);
         opts.enabled[0] = false;

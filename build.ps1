@@ -2,7 +2,7 @@ param([switch]$RefreshAssets)
 $ErrorActionPreference = "Stop"
 Push-Location $PSScriptRoot
 try {
-    if ($RefreshAssets -or !(Test-Path "runtime\yolo.onnx") -or !(Test-Path "runtime\ffmpeg.exe") -or !(Test-Path "runtime\onnxruntime.dll") -or !(Test-Path "runtime\DirectML.dll")) {
+    if ($RefreshAssets -or !(Test-Path "runtime\yolo.onnx") -or (Get-FileHash "runtime\yolo.onnx").Hash -ne "05c7d0598f735fb9b74c0ac0074cf0142347448949209358a520cfd94ad73a54" -or !(Test-Path "runtime\ffmpeg.exe") -or !(Test-Path "runtime\onnxruntime.dll") -or !(Test-Path "runtime\DirectML.dll")) {
         & "$PSScriptRoot\setup.ps1"
     }
     cargo test --release --locked

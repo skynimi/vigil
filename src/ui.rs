@@ -421,7 +421,7 @@ impl Studio {
         let enabled = self.opts.enabled.iter().filter(|v| **v).count();
         if ui
             .add(btn(
-                &format!("Categories    {enabled} / 80     ›"),
+                &format!("Categories    {enabled} / {}     ›", CLASSES.len()),
                 ui.available_width(),
                 FIELD,
             ))
@@ -434,7 +434,7 @@ impl Studio {
         }
         ui.add_space(4.);
         if ui.small_button("Reset detection settings").clicked() {
-            self.opts.confidence = 0.4;
+            self.opts.confidence = Options::default().confidence;
             self.opts.iou = 0.45;
             self.opts.enabled.fill(true);
         }
@@ -462,8 +462,8 @@ impl Studio {
                 rule(ui);
                 ScrollArea::vertical().max_height(340.).show(ui, |ui| {
                     Grid::new("classes")
-                        .num_columns(3)
-                        .min_col_width(140.)
+                        .num_columns(2)
+                        .min_col_width(206.)
                         .spacing([8., 9.])
                         .show(ui, |ui| {
                             let mut j = 0;
@@ -475,7 +475,7 @@ impl Studio {
                             {
                                 ui.checkbox(&mut self.opts.enabled[i], name);
                                 j += 1;
-                                if j % 3 == 0 {
+                                if j % 2 == 0 {
                                     ui.end_row();
                                 }
                             }
@@ -840,8 +840,9 @@ impl eframe::App for Studio {
                         label(
                             ui,
                             &format!(
-                                "YOLOv8n     /     {} × {}     /     ONNX Runtime",
-                                self.opts.size, self.opts.size
+                                "YOLOv8n OIV7     /     {} × {}     /     ONNX Runtime",
+                                self.opts.size,
+                                crate::vision::height(self.opts.size)
                             ),
                         );
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {

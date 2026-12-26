@@ -21,7 +21,8 @@ function Expand-Asset($file,$entries) {
         }
     } finally { $zip.Dispose() }
 }
-$model = Get-VerifiedAsset "yolo.onnx" "https://huggingface.co/unileon-robotics/YOLO8-ONNX/resolve/66e5888954d3454da709847e77b36df31f756aa9/dynamic/yolov8n.onnx" "01D7AA04E4F6A21784EC5DEE4B8377D4BD83BEC2B85078C99815EC3D3093D49E"
+$model = Join-Path $PSScriptRoot "yolov8n-oiv7.onnx"
+if ((Get-FileHash $model).Hash -ne "05c7d0598f735fb9b74c0ac0074cf0142347448949209358a520cfd94ad73a54") {throw "Invalid Open Images model"}
 Copy-Item $model "$dest\yolo.onnx" -Force
 $ort = Get-VerifiedAsset "ort.zip" "https://api.nuget.org/v3-flatcontainer/microsoft.ml.onnxruntime.directml/1.22.0/microsoft.ml.onnxruntime.directml.1.22.0.nupkg" "29F9872D786236B79AA83F94482F3A17C14297E4833768D6D0ED4883EE732E60"
 Expand-Asset $ort @{

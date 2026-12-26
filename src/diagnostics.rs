@@ -72,10 +72,12 @@ pub fn run(args: &[String]) -> Result<()> {
             opening.elapsed().as_secs_f64()
         )?;
     }
-    let mut times = Vec::new();
+    let frames: usize = if camera { 600 } else { 100 };
+    let mut times = Vec::with_capacity(frames);
     let mut objects = vec![];
-    let start = Instant::now();
-    for _ in 0..100 {
+    let mut start = Instant::now();
+    // Time live frames between completed inferences, excluding startup.
+    for i in 0..frames + usize::from(camera) {
         if let Some(feed) = &feed {
             let mut p = feed
                 .frames
@@ -88,6 +90,10 @@ pub fn run(args: &[String]) -> Result<()> {
         let (d, ms) = detector.detect(&rgb, &opts)?;
         paint.paint(&mut rgb, &d);
         objects = d;
+        if camera && i == 0 {
+            start = Instant::now();
+            continue;
+        }
         times.push(ms);
     }
     let seconds = start.elapsed().as_secs_f64();
@@ -95,7 +101,7 @@ pub fn run(args: &[String]) -> Result<()> {
     times.sort_by(f32::total_cmp);
     writeln!(
         report,
-        "{} 1280x720 -> {} | {} | 100 frames | {:.2} FPS | mean {:.2} ms | p50 {:.2} ms | p95 {:.2} ms",
+        "{} 1280x720 -> {} | {} | {frames} frames | {:.2} FPS | mean {:.2} ms | p50 {:.2} ms | p95 {:.2} ms",
         if camera { "Camera" } else { "Image" },
         opts.size,
         if detector.accelerated {
@@ -103,10 +109,10 @@ pub fn run(args: &[String]) -> Result<()> {
         } else {
             "CPU"
         },
-        100. / seconds,
-        times.iter().sum::<f32>() / 100.,
-        times[49],
-        times[94]
+        frames as f64 / seconds,
+        times.iter().sum::<f32>() / frames as f32,
+        times[frames / 2 - 1],
+        times[frames * 95 / 100 - 1]
     )?;
     if !camera {
         for d in objects {

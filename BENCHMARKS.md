@@ -1,3 +1,31 @@
+# Rectangular Open Images edition
+
+Windows CPU, 720p integrated camera, 20% threshold. The original 320 square pipeline measured 19.65 FPS over 100 live frames. An initial 100-frame NV12 test measured 29.43 FPS at 320 and 29.31 at 256. The final camera test measures 600 completed frames after warm-up, including capture waits, inference, tracking and overlay. It excludes GUI upload and recording. No camera frames were saved. Image rows repeat a bus photograph. Times measure inference only. Width identifies the preset.
+
+```text
+Camera 1280x720 -> 256 | CPU | 600 frames | 29.61 FPS | mean 13.56 ms | p50 13.36 ms | p95 15.61 ms
+Camera 1280x720 -> 320 | CPU | 600 frames | 29.61 FPS | mean 18.84 ms | p50 17.38 ms | p95 29.18 ms
+Image 1280x720 -> 256 | CPU | 100 frames | 49.33 FPS | mean 18.25 ms | p50 20.03 ms | p95 21.07 ms
+Image 1280x720 -> 320 | CPU | 100 frames | 31.53 FPS | mean 28.73 ms | p50 28.87 ms | p95 30.00 ms
+Image 1280x720 -> 416 | CPU | 100 frames | 21.27 FPS | mean 42.21 ms | p50 46.25 ms | p95 48.36 ms
+Image 1280x720 -> 512 | CPU | 100 frames | 14.40 FPS | mean 62.58 ms | p50 62.98 ms | p95 66.46 ms
+Image 1280x720 -> 640 | CPU | 100 frames | 9.12 FPS | mean 99.36 ms | p50 102.43 ms | p95 107.00 ms
+```
+
+## Previous square Open Images build
+
+
+Windows CPU, 20% confidence, repeated bus photo. These results measure still-image throughput. Live camera and accelerator performance remain unverified for this edition.
+
+```text
+Image 1280x720 -> 320 | CPU | 100 frames | 31.95 FPS | mean 25.07 ms | p50 24.16 ms | p95 31.08 ms
+Image 1280x720 -> 416 | CPU | 100 frames | 17.49 FPS | mean 45.18 ms | p50 41.10 ms | p95 56.74 ms
+Image 1280x720 -> 512 | CPU | 100 frames | 14.80 FPS | mean 53.73 ms | p50 53.55 ms | p95 56.96 ms
+Image 1280x720 -> 640 | CPU | 100 frames | 9.89 FPS | mean 82.71 ms | p50 79.60 ms | p95 99.94 ms
+```
+
+## Historical COCO edition only
+
 # Verification report
 
 ## Version 1.1 cross-platform update

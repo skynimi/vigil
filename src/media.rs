@@ -149,12 +149,16 @@ impl Feed {
                 let _ = err.send(e.to_string());
                 return;
             }
-            for exact in [true, false] {
+            // Prefer lower-bandwidth NV12, then negotiate 720p, then device defaults.
+            for (exact, nv12) in [(true, true), (true, false), (false, false)] {
+                if nv12 && !cfg!(windows) {
+                    continue;
+                }
                 if stop.load(Ordering::Acquire) {
                     break;
                 }
                 let mut active = false;
-                let result = capture(&camera, exact, &tx, &rx, &stop, &mut active);
+                let result = capture(&camera, (exact, nv12), &tx, &rx, &stop, &mut active);
                 if let Err(e) = result {
                     log::warn!("Camera: {e:#}");
                     if active || !exact {
@@ -176,7 +180,7 @@ impl Feed {
 }
 fn capture(
     cam: &Camera,
-    exact: bool,
+    (exact, nv12): (bool, bool),
     tx: &Sender<Pixels>,
     rx: &Receiver<Pixels>,
     stop: &AtomicBool,
@@ -205,6 +209,9 @@ fn capture(
     } else {
         cmd.args(["-f", "v4l2"]);
     }
+    if nv12 {
+        cmd.args(["-pixel_format", "nv12"]);
+    }
     if exact {
         cmd.args(["-video_size", "1280x720", "-framerate", "30"]);
     }
@@ -215,7 +222,9 @@ fn capture(
     } else {
         cam.name.clone()
     };
-    let mut child=cmd.args(["-i",&source,"-an","-vf","scale=1280:720:force_original_aspect_ratio=decrease:flags=fast_bilinear,pad=1280:720:(ow-iw)/2:(oh-ih)/2","-pix_fmt","rgb24","-fps_mode","passthrough","-threads","2","-f","rawvideo","pipe:1"])
+    // Raw RGB carries no timestamps. Number packets to tolerate duplicate driver PTS.
+    // Passthrough retains one output per captured frame, with no pacing or duplication.
+    let mut child=cmd.args(["-i",&source,"-an","-vf","scale=1280:720:force_original_aspect_ratio=decrease:flags=fast_bilinear,pad=1280:720:(ow-iw)/2:(oh-ih)/2,settb=1/30,setpts=N","-pix_fmt","rgb24","-fps_mode","passthrough","-threads","2","-f","rawvideo","pipe:1"])
         .stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().context("Cannot launch FFmpeg")?;
     let mut pipe = child.stdout.take().unwrap();
     let stderr = child.stderr.take().unwrap();
