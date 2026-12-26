@@ -370,18 +370,15 @@ impl Studio {
         ui.add_enabled_ui(idle, |ui| {
             label(ui, "Performance preset");
             let selected = SIZES.iter().position(|n| *n == self.opts.size).unwrap_or(1);
-            let names = [
-                "Speed   ·   320 px",
-                "Balanced   ·   416 px",
-                "Detail   ·   512 px",
-                "Precision   ·   640 px",
-            ];
+            // Keep the label count checked at compile time and derive pixels from the model.
+            let names: [&str; SIZES.len()] = ["Turbo", "Speed", "Balanced", "Detail", "Precision"];
+            let preset = |i: usize| format!("{}   ·   {} px", names[i], SIZES[i]);
             ComboBox::from_id_salt("size")
-                .selected_text(names[selected])
+                .selected_text(preset(selected))
                 .width(ui.available_width())
                 .show_ui(ui, |ui| {
                     for (i, &n) in SIZES.iter().enumerate() {
-                        ui.selectable_value(&mut self.opts.size, n, names[i]);
+                        ui.selectable_value(&mut self.opts.size, n, preset(i));
                     }
                 });
             label(ui, "Execution provider");
