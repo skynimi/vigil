@@ -1,4 +1,4 @@
-# Vigil 1.1 for Mac
+# Vigil 1.2.0 for Mac
 
 The universal build targets Apple silicon and Intel Macs running **macOS 13.3 or later**. It includes the model, both CPU architectures of ONNX Runtime 1.22.0 and the FFmpeg 7.1 helper. No Homebrew, Rust installation or network connection is required to run the packaged app.
 

@@ -10,8 +10,8 @@
   <key>CFBundleIconFile</key><string>Vigil.icns</string>
   <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleVersion</key><string>110</string>
-  <key>CFBundleShortVersionString</key><string>1.1.0</string>
+  <key>CFBundleVersion</key><string>120</string>
+  <key>CFBundleShortVersionString</key><string>1.2.0</string>
   <key>LSMinimumSystemVersion</key><string>13.3</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSCameraUsageDescription</key>

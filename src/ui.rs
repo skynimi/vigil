@@ -846,7 +846,7 @@ impl eframe::App for Studio {
                             ),
                         );
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            label(ui, "Vigil   1.1");
+                            label(ui, concat!("Vigil   ", env!("CARGO_PKG_VERSION")));
                         });
                     });
                 }
