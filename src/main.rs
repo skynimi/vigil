@@ -72,9 +72,7 @@ fn init() -> Result<()> {
         "Missing {}. Reinstall the complete Vigil package.",
         file.display()
     );
-    ort::init_from(file.to_string_lossy())
-        .commit()
-        .context("ONNX Runtime initialization")?;
+    ort::init_from(file).context("Load ONNX Runtime")?.commit();
     Ok(())
 }
 fn main() -> Result<()> {

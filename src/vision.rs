@@ -217,12 +217,10 @@ fn session(n: usize, accelerated: bool) -> Result<Session> {
     if accelerated {
         #[cfg(target_os = "macos")]
         {
-            use ort::execution_providers::coreml::{
-                CoreMLComputeUnits, CoreMLExecutionProvider, CoreMLModelFormat,
-            };
-            let provider = CoreMLExecutionProvider::default()
-                .with_model_format(CoreMLModelFormat::MLProgram)
-                .with_compute_units(CoreMLComputeUnits::All)
+            use ort::ep::coreml::{ComputeUnits, CoreML, ModelFormat};
+            let provider = CoreML::default()
+                .with_model_format(ModelFormat::MLProgram)
+                .with_compute_units(ComputeUnits::All)
                 .with_static_input_shapes(true)
                 .build()
                 .error_on_failure();
@@ -230,9 +228,7 @@ fn session(n: usize, accelerated: bool) -> Result<Session> {
         }
         #[cfg(not(target_os = "macos"))]
         {
-            let provider = ort::execution_providers::DirectMLExecutionProvider::default()
-                .build()
-                .error_on_failure();
+            let provider = ort::ep::DirectML::default().build().error_on_failure();
             b = b
                 .with_memory_pattern(false)?
                 .with_execution_providers([provider])?;

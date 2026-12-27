@@ -32,11 +32,11 @@ See [the performance audit](PERFORMANCE.md) for measurements and limitations.
 
 | Preset | Model input | Suggested use |
 | --- | ---: | --- |
-| Turbo | 256 × 160 | Lowest latency, less small-object detail |
-| Speed | 320 × 192 | Default for CPU or limited power |
-| Balanced | 416 × 256 | More detail for integrated graphics |
-| Detail | 512 × 288 | More pixels for smaller objects |
-| Precision | 640 × 384 | Highest input resolution, heaviest load |
+| Turbo | 256 ï¿½ 160 | Lowest latency, less small-object detail |
+| Speed | 320 ï¿½ 192 | Default for CPU or limited power |
+| Balanced | 416 ï¿½ 256 | More detail for integrated graphics |
+| Detail | 512 ï¿½ 288 | More pixels for smaller objects |
+| Precision | 640 ï¿½ 384 | Highest input resolution, heaviest load |
 
 The preview and saved media remain at 1280 Ã— 720 in every preset. Capture negotiates 720p60 when requested, then 720p30 and finally the device default. Windows tries NV12 first at each explicit rate. Other aspect ratios are padded. A camera can supply fewer frames than requested.
 
@@ -65,7 +65,7 @@ cargo test --locked --release
 cargo build --locked --release
 ```
 
-The normal tests use no camera. See [PERFORMANCE.md](PERFORMANCE.md) for current measurements and opt-in device tests. BENCHMARKS.md records earlier versions. The Rust ort binding is pinned to 2.0.0-rc.10, a prerelease binding tested here with ONNX Runtime 1.22.0. Upgrade them together and rerun the model and camera checks. The GUI uses eframe 0.31.1 with the glow renderer.
+The normal tests use no camera. See [PERFORMANCE.md](PERFORMANCE.md) for current measurements and opt-in device tests. BENCHMARKS.md records earlier versions. The Rust ort binding is pinned to 2.0.0-rc.12, a prerelease binding tested here with ONNX Runtime 1.22.0. Upgrade them together and rerun the model and camera checks. The GUI uses eframe 0.31.1 with the glow renderer.
 
 ## Layout
 
@@ -99,3 +99,4 @@ Linux support is experimental. Provide FFmpeg with V4L2 and libx264 on PATH, a c
 The source is provided under AGPL-3.0-only in [LICENSE](LICENSE), matching the licensing choice for this YOLO-based project. The bundled [Ultralytics Open Images V7 model](https://docs.ultralytics.com/datasets/detect/open-images-v7/) was exported from [official weights](https://github.com/ultralytics/assets/releases/download/v8.4.0/yolov8n-oiv7.pt) using Ultralytics 8.4.40 with dynamic shapes, FP32, opset 17 and simplification disabled. It expects a float32 RGB input and emits one [1, 605, anchors] detection tensor. Do not substitute a model with different class order or output layout.
 
 The bundled [ONNX Runtime DirectML package](https://www.nuget.org/packages/Microsoft.ML.OnnxRuntime.DirectML/1.22.0), [DirectML 1.15.4](https://www.nuget.org/packages/Microsoft.AI.DirectML/1.15.4), fonts and Rust crates have their own notices in runtime. [FFmpeg 7.1](https://github.com/FFmpeg/FFmpeg/tree/n7.1) is an external GPLv3-or-later executable from the [imageio-ffmpeg 0.6.0 wheel](https://pypi.org/project/imageio-ffmpeg/0.6.0/). Run `runtime\ffmpeg.exe -buildconf` for its build configuration. Review these terms and corresponding-source requirements before redistribution. The Windows build is unsigned. The macOS test bundle is ad hoc signed.
+
