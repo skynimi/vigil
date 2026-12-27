@@ -207,6 +207,9 @@ fn related(a: &str, b: &str) -> bool {
 }
 
 fn session(n: usize, accelerated: bool) -> Result<Session> {
+    open_session(n, accelerated).context("Could not load YOLO. Check the model and provider.")
+}
+fn open_session(n: usize, accelerated: bool) -> ort::Result<Session> {
     let threads = std::thread::available_parallelism().map_or(2, |v| v.get().min(4));
     let mut b = Session::builder()?
         .with_intra_threads(threads)?
@@ -235,7 +238,6 @@ fn session(n: usize, accelerated: bool) -> Result<Session> {
         }
     }
     b.commit_from_file(runtime().join("yolo.onnx"))
-        .context("Could not load the YOLO model. Reinstall the complete Vigil package.")
 }
 pub struct Detector {
     pub timings: [f32; 3],
