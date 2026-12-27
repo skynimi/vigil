@@ -63,7 +63,7 @@ pub fn run(args: &[String]) -> Result<()> {
         let opening = Instant::now();
         for _ in 0..60 {
             feed.frames
-                .recv_timeout(Duration::from_secs(16))
+                .recv_timeout(Duration::from_secs(35))
                 .context("Camera warm-up failed")?;
         }
         writeln!(
@@ -73,27 +73,49 @@ pub fn run(args: &[String]) -> Result<()> {
         )?;
     }
     let frames: usize = if camera { 600 } else { 100 };
+    let mut stages = [0f64; 6];
+    let mut intervals = Vec::with_capacity(frames);
+    let mut prev = Instant::now();
     let mut times = Vec::with_capacity(frames);
     let mut objects = vec![];
     let mut start = Instant::now();
     // Time live frames between completed inferences, excluding startup.
     for i in 0..frames + usize::from(camera) {
+        let mut acquired = None;
+        let wait = Instant::now();
         if let Some(feed) = &feed {
             let mut p = feed
                 .frames
-                .recv_timeout(Duration::from_secs(16))
+                .recv_timeout(Duration::from_secs(35))
                 .context("No live camera frame")?;
+            acquired = Some(p.time);
             std::mem::swap(&mut p.rgb, &mut rgb);
         } else {
             rgb.copy_from_slice(&input)
         }
+        let waited = wait.elapsed();
         let (d, ms) = detector.detect(&rgb, &opts)?;
-        paint.paint(&mut rgb, &d);
+        let draw = Instant::now();
+        paint.paint(&mut rgb, &d, &opts);
         objects = d;
         if camera && i == 0 {
             start = Instant::now();
+            prev = start;
             continue;
         }
+        let [prep, decode, track] = detector.timings;
+        for (sum, value) in stages.iter_mut().zip([
+            prep,
+            decode,
+            track,
+            draw.elapsed().as_secs_f32() * 1000.,
+            waited.as_secs_f32() * 1000.,
+            acquired.map_or(0., |t| t.elapsed().as_secs_f32() * 1000.),
+        ]) {
+            *sum += value as f64;
+        }
+        intervals.push(prev.elapsed().as_secs_f64() * 1000.);
+        prev = Instant::now();
         times.push(ms);
     }
     let seconds = start.elapsed().as_secs_f64();
@@ -113,6 +135,21 @@ pub fn run(args: &[String]) -> Result<()> {
         times.iter().sum::<f32>() / frames as f32,
         times[frames / 2 - 1],
         times[frames * 95 / 100 - 1]
+    )?;
+    intervals.sort_by(f64::total_cmp);
+    let slow = &intervals[frames - frames.div_ceil(100)..];
+    writeln!(
+        report,
+        "Mean ms [preprocess, decode incl NMS, tracking, export overlay, wait/copy, camera pipe to overlay] {:.4?}",
+        stages.map(|v| v / frames as f64)
+    )?;
+    writeln!(
+        report,
+        "Frame ms p50 {:.3} p95 {:.3} p99 {:.3} | slowest 1% {:.2} FPS",
+        intervals[frames / 2 - 1],
+        intervals[frames * 95 / 100 - 1],
+        intervals[frames * 99 / 100 - 1],
+        1000. * slow.len() as f64 / slow.iter().sum::<f64>()
     )?;
     if !camera {
         for d in objects {

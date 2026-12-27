@@ -30,3 +30,4 @@ ui-smoke = []
 opt-level = 3
 strip = true
 
+lto = "thin"

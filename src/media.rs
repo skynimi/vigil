@@ -79,6 +79,49 @@ fn apple_devices(list: &str) -> Result<Vec<Camera>> {
         })
         .collect())
 }
+// Skip unsupported modes only when DirectShow lists an explicit 720p limit.
+// Unknown or ranged descriptors must still get a chance to negotiate.
+fn may_support_60(list: &str) -> bool {
+    let mut known = false;
+    for line in list.lines() {
+        if !line.contains("s=1280x720 ") {
+            continue;
+        }
+        if !line.contains("min s=1280x720 ") || !line.contains("max s=1280x720 ") {
+            return true;
+        }
+        let Some(max) = line
+            .rsplit_once("fps=")
+            .and_then(|(_, v)| v.trim().parse::<f32>().ok())
+        else {
+            return true;
+        };
+        if max >= 59.9 {
+            return true;
+        }
+        known = true;
+    }
+    !known
+}
+fn probe_rate(camera: &Camera) -> bool {
+    if !cfg!(windows) {
+        return true;
+    }
+    ffmpeg()
+        .args([
+            "-list_options",
+            "true",
+            "-f",
+            "dshow",
+            "-video_device_number",
+            &camera.index.to_string(),
+            "-i",
+            &format!("video={}", camera.name),
+        ])
+        .output()
+        .map(|o| may_support_60(&String::from_utf8_lossy(&o.stderr)))
+        .unwrap_or(true)
+}
 pub fn cameras() -> Result<Vec<Camera>> {
     if cfg!(windows) {
         let out = ffmpeg()
@@ -107,6 +150,7 @@ pub fn cameras() -> Result<Vec<Camera>> {
 pub struct Pixels {
     pub rgb: Vec<u8>,
     pub time: Instant,
+    pub capture_fps: f32,
     pool: Sender<Vec<u8>>,
 }
 impl Drop for Pixels {
@@ -138,19 +182,53 @@ impl Drop for Feed {
 }
 impl Feed {
     pub fn open(camera: Camera) -> Self {
+        Self::with_rate(camera, false)
+    }
+    pub fn with_rate(camera: Camera, fast: bool) -> Self {
         let (tx, frames) = bounded(1);
         let rx = frames.clone();
         let (err, failure) = bounded(1);
         let quit = Arc::new(AtomicBool::new(false));
         let stop = quit.clone();
         let handle = thread::spawn(move || {
+            #[cfg(test)]
+            if camera.name == "test-pattern" {
+                let (pool, free) = bounded(8);
+                let mut rate = crate::pipeline::Rate::default();
+                let mut next = Instant::now();
+                for _ in 0..900 {
+                    if stop.load(Ordering::Acquire) {
+                        return;
+                    }
+                    let rgb = free.try_recv().unwrap_or_else(|_| vec![96u8; W * H * 3]);
+                    replace(
+                        &tx,
+                        &rx,
+                        Pixels {
+                            rgb,
+                            pool: pool.clone(),
+                            time: Instant::now(),
+                            capture_fps: rate.tick(),
+                        },
+                    );
+                    next += Duration::from_nanos(16_666_667);
+                    thread::sleep(next.saturating_duration_since(Instant::now()));
+                }
+                let _ = err.send("Test source disconnected".into());
+                return;
+            }
             #[cfg(target_os = "macos")]
             if let Err(e) = crate::macos::authorize(&stop) {
                 let _ = err.send(e.to_string());
                 return;
             }
+            let fast = fast && probe_rate(&camera);
             // Prefer lower-bandwidth NV12, then negotiate 720p, then device defaults.
-            for (exact, nv12) in [(true, true), (true, false), (false, false)] {
+            for (rate, nv12) in [(60, true), (60, false), (30, true), (30, false), (0, false)] {
+                if rate == 60 && !fast {
+                    continue;
+                }
+                let exact = rate != 0;
                 if nv12 && !cfg!(windows) {
                     continue;
                 }
@@ -158,7 +236,7 @@ impl Feed {
                     break;
                 }
                 let mut active = false;
-                let result = capture(&camera, (exact, nv12), &tx, &rx, &stop, &mut active);
+                let result = capture(&camera, (rate, nv12), &tx, &rx, &stop, &mut active);
                 if let Err(e) = result {
                     log::warn!("Camera: {e:#}");
                     if active || !exact {
@@ -180,12 +258,13 @@ impl Feed {
 }
 fn capture(
     cam: &Camera,
-    (exact, nv12): (bool, bool),
+    (rate, nv12): (u32, bool),
     tx: &Sender<Pixels>,
     rx: &Receiver<Pixels>,
     stop: &AtomicBool,
     active: &mut bool,
 ) -> Result<()> {
+    let exact = rate != 0;
     let mut cmd = ffmpeg();
     cmd.args(["-loglevel", "error", "-rtbufsize", "12M"]);
     if cfg!(windows) {
@@ -213,7 +292,7 @@ fn capture(
         cmd.args(["-pixel_format", "nv12"]);
     }
     if exact {
-        cmd.args(["-video_size", "1280x720", "-framerate", "30"]);
+        cmd.args(["-video_size", "1280x720", "-framerate", &rate.to_string()]);
     }
     let source = if cfg!(windows) {
         format!("video={}", cam.name)
@@ -224,7 +303,7 @@ fn capture(
     };
     // Raw RGB carries no timestamps. Number packets to tolerate duplicate driver PTS.
     // Passthrough retains one output per captured frame, with no pacing or duplication.
-    let mut child=cmd.args(["-i",&source,"-an","-vf","scale=1280:720:force_original_aspect_ratio=decrease:flags=fast_bilinear,pad=1280:720:(ow-iw)/2:(oh-ih)/2,settb=1/30,setpts=N","-pix_fmt","rgb24","-fps_mode","passthrough","-threads","2","-f","rawvideo","pipe:1"])
+    let mut child=cmd.args(["-i",&source,"-an","-vf","scale=1280:720:force_original_aspect_ratio=decrease:flags=fast_bilinear,pad=1280:720:(ow-iw)/2:(oh-ih)/2,settb=1/60,setpts=N","-pix_fmt","rgb24","-fps_mode","passthrough","-threads","2","-f","rawvideo","pipe:1"])
         .stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().context("Cannot launch FFmpeg")?;
     let mut pipe = child.stdout.take().unwrap();
     let stderr = child.stderr.take().unwrap();
@@ -242,7 +321,8 @@ fn capture(
     let tx = tx.clone();
     let rx = rx.clone();
     let reader = thread::spawn(move || {
-        let (pool, free) = bounded(6);
+        let (pool, free) = bounded(12);
+        let mut rate = crate::pipeline::Rate::default();
         loop {
             let mut rgb = free.try_recv().unwrap_or_else(|_| vec![0u8; W * H * 3]);
             if pipe.read_exact(&mut rgb).is_err() {
@@ -254,6 +334,7 @@ fn capture(
                 Pixels {
                     rgb,
                     time: Instant::now(),
+                    capture_fps: rate.tick(),
                     pool: pool.clone(),
                 },
             );
@@ -268,7 +349,7 @@ fn capture(
                 *active = true;
             }
             Err(crossbeam_channel::RecvTimeoutError::Disconnected) => break,
-            Err(_) if last.elapsed() > Duration::from_secs(6) => break,
+            Err(_) if last.elapsed() > Duration::from_secs(if *active { 6 } else { 25 }) => break,
             _ => {}
         }
     }
@@ -290,13 +371,25 @@ pub fn screenshot(rgb: &[u8], path: &Path) -> Result<()> {
 
 // Timestamp slots maintain real duration through irregular inference intervals.
 // The encoder never holds more than the previous frame and a small bounded queue.
+type Annotation = (Arc<[crate::track::Detection]>, Arc<crate::vision::Options>);
+type Packet = (Arc<Pixels>, Option<Annotation>);
 pub struct Sink {
-    tx: Sender<Arc<Pixels>>,
+    tx: Sender<Packet>,
     dropped: Arc<AtomicUsize>,
 }
 impl Sink {
+    pub fn push_annotated(
+        &self,
+        pixels: Arc<Pixels>,
+        objects: Arc<[crate::track::Detection]>,
+        opts: Arc<crate::vision::Options>,
+    ) {
+        if self.tx.try_send((pixels, Some((objects, opts)))).is_err() {
+            self.dropped.fetch_add(1, Ordering::Relaxed);
+        }
+    }
     pub fn push(&self, pixels: Arc<Pixels>) {
-        if self.tx.try_send(pixels).is_err() {
+        if self.tx.try_send((pixels, None)).is_err() {
             self.dropped.fetch_add(1, Ordering::Relaxed);
         }
     }
@@ -346,32 +439,38 @@ impl Recorder {
             .spawn()
             .context("Cannot start encoder")?;
         let mut stdin = child.stdin.take().unwrap();
-        let (tx, rx) = bounded::<Arc<Pixels>>(3);
+        let (tx, rx) = bounded::<Packet>(3);
         let start = Instant::now();
         let thread = thread::spawn(move || {
             let mut count = 0u64;
-            let mut prev: Option<Arc<Pixels>> = None;
+            let mut scratch = Vec::new();
             let write = (|| -> Result<()> {
-                for pixels in rx {
+                let paint = crate::overlay::Overlay::new();
+                for (pixels, annotation) in rx {
                     let slot = (pixels.time.saturating_duration_since(start).as_secs_f64() * 30.)
                         .round() as u64;
                     if slot < count {
                         continue;
                     }
-                    if let Some(p) = &prev {
+                    if count != 0 {
                         while count < slot {
-                            stdin.write_all(&p.rgb)?;
+                            stdin.write_all(&scratch)?;
                             count += 1;
                         }
                     }
-                    stdin.write_all(&pixels.rgb)?;
+                    scratch.clone_from(&pixels.rgb);
+                    if let Some((objects, opts)) = annotation
+                        && opts.annotate
+                    {
+                        paint.paint(&mut scratch, &objects, &opts);
+                    }
+                    stdin.write_all(&scratch)?;
                     count = slot + 1;
-                    prev = Some(pixels);
                 }
-                if let Some(p) = prev {
+                if count > 0 {
                     let end = (start.elapsed().as_secs_f64() * 30.).round() as u64;
                     while count < end {
-                        stdin.write_all(&p.rgb)?;
+                        stdin.write_all(&scratch)?;
                         count += 1;
                     }
                 }
@@ -426,6 +525,7 @@ pub fn sample(rgb: Vec<u8>) -> Arc<Pixels> {
     Arc::new(Pixels {
         rgb,
         time: Instant::now(),
+        capture_fps: 0.,
         pool: bounded(1).0,
     })
 }
@@ -439,6 +539,15 @@ mod tests {
         assert_eq!(result.len(), 2);
         assert_eq!((result[1].name.as_str(), result[1].index), ("USB [HD]", 3));
         assert!(apple_devices("Unknown input format").is_err());
+    }
+    #[test]
+    fn negotiated_rates() {
+        let slow = "pixel_format=nv12 min s=1280x720 fps=30 max s=1280x720 fps=30";
+        assert!(!may_support_60(slow));
+        assert!(may_support_60("unknown"));
+        assert!(may_support_60(&format!(
+            "{slow}\nmin s=1280x720 fps=30 max s=1280x720 fps=60"
+        )));
     }
     #[test]
     fn discovery() {

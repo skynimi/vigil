@@ -38,3 +38,21 @@ The Mac build was cross-compiled on Windows. The binaries, resource layout and i
 
 The [AVFoundation input](https://ffmpeg.org/ffmpeg-devices.html#avfoundation) and [ONNX Runtime Core ML provider](https://onnxruntime.ai/docs/execution-providers/CoreML-ExecutionProvider.html) are platform-specific. The tracker, filters, model, overlay logic and recording timeline are shared with Windows. Licensing and model attribution are in README.md and the bundle’s Contents/Resources folder.
 
+
+## Native menus
+
+While Vigil runs, use the Vigil item in the system menu bar or the Camera menu in the app. Show Vigil restores a minimized window. Closing the window quits the app. Commands that need a camera require a selected device and camera permission.
+
+| Command | Shortcut |
+| --- | --- |
+| Start or stop camera | Command-K |
+| Pause or resume | Command-P |
+| Toggle detection | Command-D |
+| Toggle tracking | Command-T |
+| Screenshot | Command-S |
+| Start or finish recording | Command-R |
+| Open Captures | Command-O |
+| Performance overlay | Command-I |
+| Settings | Command-comma |
+
+Both menus also offer fullscreen. Quit Vigil in the status menu exits through normal recording finalization. The macOS CI check runs the executable with `--check-menu` to dispatch non-camera commands on both AppKit menus.

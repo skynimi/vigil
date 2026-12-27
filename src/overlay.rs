@@ -20,6 +20,18 @@ fn rect(rgb: &mut [u8], x: usize, y: usize, w: usize, h: usize, c: [u8; 3]) {
         }
     }
 }
+pub fn caption(o: &Detection, opts: &crate::vision::Options) -> String {
+    use std::fmt::Write;
+    let mut text = String::with_capacity(48);
+    text.push_str(CLASSES[o.class]);
+    if opts.ids && opts.track && o.id != 0 {
+        let _ = write!(text, " #{}", o.id);
+    }
+    if opts.scores {
+        let _ = write!(text, "  {:.0}%", o.score * 100.);
+    }
+    text
+}
 pub struct Overlay {
     font: FontRef<'static>,
 }
@@ -58,20 +70,21 @@ impl Overlay {
             font: FontRef::try_from_slice(epaint_default_fonts::HACK_REGULAR).unwrap(),
         }
     }
-    pub fn paint(&self, rgb: &mut [u8], objects: &[Detection]) {
+    pub fn paint(&self, rgb: &mut [u8], objects: &[Detection], opts: &crate::vision::Options) {
+        let line = (opts.width * 1.5).round() as usize;
         let font = self.font.as_scaled(20.);
         for o in objects.iter().rev() {
             let [x, y, r, b] = o.bbox.map(|v| v as usize);
             let c = color(o.class);
-            rect(rgb, x, y, r - x, 3, c);
-            rect(rgb, x, b.saturating_sub(3), r - x, 3, c);
-            rect(rgb, x, y, 3, b - y, c);
-            rect(rgb, r.saturating_sub(3), y, 3, b - y, c);
+            rect(rgb, x, y, r - x, line, c);
+            rect(rgb, x, b.saturating_sub(line), r - x, line, c);
+            rect(rgb, x, y, line, b - y, c);
+            rect(rgb, r.saturating_sub(line), y, line, b - y, c);
         }
         let mut taken = Vec::with_capacity(objects.len());
         for o in objects {
             let c = color(o.class);
-            let text = format!("{} #{} {:.0}%", CLASSES[o.class], o.id, o.score * 100.);
+            let text = caption(o, opts);
             let width =
                 (font.h_advance(font.glyph_id('0')) * text.len() as f32).ceil() as usize + 14;
             let (left, top) = label_position(o.bbox.map(|v| v as usize), width, &taken);

@@ -1,10 +1,13 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
+mod controls;
 mod diagnostics;
+mod glass;
 #[cfg(target_os = "macos")]
 mod macos;
 mod media;
 mod overlay;
 mod pipeline;
+mod profile;
 mod track;
 mod ui;
 mod vision;
@@ -76,6 +79,10 @@ fn init() -> Result<()> {
 }
 fn main() -> Result<()> {
     let args: Vec<_> = std::env::args().skip(1).collect();
+    #[cfg(target_os = "macos")]
+    if args.first().is_some_and(|a| a == "--check-menu") {
+        return macos::check_menu();
+    }
     let dir = data();
     std::fs::create_dir_all(&dir)?;
     let file = std::fs::File::create(dir.join("vigil.log"))?;

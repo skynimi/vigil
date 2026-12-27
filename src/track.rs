@@ -57,6 +57,12 @@ impl Tracker {
                 let delta = (d.bbox[k] + d.bbox[k + 2] - t.last.bbox[k] - t.last.bbox[k + 2]) * 0.5;
                 t.velocity[k] = 0.45 * t.velocity[k] + 0.55 * delta / t.missed as f32;
             }
+            // Dampen subpixel jitter only. Large jumps retain the measured box.
+            for (v, old) in d.bbox.iter_mut().zip(t.last.bbox) {
+                if (*v - old).abs() < 3. {
+                    *v = 0.8 * *v + 0.2 * old;
+                }
+            }
             d.id = t.last.id;
             t.last = d.clone();
             t.missed = 0;

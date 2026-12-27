@@ -1,3 +1,7 @@
+# Historical results
+
+See [the current performance audit](PERFORMANCE.md) for the redesigned build.
+
 # Rectangular Open Images edition
 
 Windows CPU, 720p integrated camera, 20% threshold. The original 320 square pipeline measured 19.65 FPS over 100 live frames. An initial 100-frame NV12 test measured 29.43 FPS at 320 and 29.31 at 256. The final camera test measures 600 completed frames after warm-up, including capture waits, inference, tracking and overlay. It excludes GUI upload and recording. No camera frames were saved. Image rows repeat a bus photograph. Times measure inference only. Width identifies the preset.
