@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   mac:
-    runs-on: macos-15
+    runs-on: macos-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
@@ -26,4 +26,5 @@ jobs:
           "$app/Contents/Helpers/ffmpeg" -v error -f lavfi -i testsrc2=size=1280x720 -frames:v 1 /tmp/input.png
           lldb --batch -o run -k 'bt all' -- "$app/Contents/MacOS/Vigil" --bench /tmp/input.png 320 cpu /tmp/test.txt export || true
           cat /tmp/test.txt
+
 
