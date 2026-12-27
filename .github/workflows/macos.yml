@@ -9,7 +9,7 @@ jobs:
     runs-on: macos-15
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - run: rustup update stable --no-self-update && rustup default stable
       - name: Compile and test
         env:
@@ -19,3 +19,11 @@ jobs:
         run: target/release/vigil --check-menu
       - name: Bundle, CPU inference, image and video
         run: bash macos/check.sh "$(find target -name Vigil.app -type d -print -quit)"
+      - name: Diagnose failed native smoke test
+        if: failure()
+        run: |
+          app="$(find target -name Vigil.app -type d -print -quit)"
+          "$app/Contents/Helpers/ffmpeg" -v error -f lavfi -i testsrc2=size=1280x720 -frames:v 1 /tmp/input.png
+          lldb --batch -o run -k 'bt all' -- "$app/Contents/MacOS/Vigil" --bench /tmp/input.png 320 cpu /tmp/test.txt export || true
+          cat /tmp/test.txt
+
