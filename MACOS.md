@@ -1,6 +1,6 @@
 # Vigil 1.3.0 for Mac
 
-The original 1.2.0 universal ZIP includes ONNX Runtime 1.22.0, which can [abort at shutdown on macOS](https://github.com/microsoft/onnxruntime/issues/24579). Vigil 1.3.0 includes ONNX Runtime 1.23.2 and the corrected five-preset menu. The native build targets macOS 13.3 or later and includes the model and FFmpeg 7.1. No Homebrew, Rust installation or network connection is required to run the packaged app.
+The original 1.2.0 universal ZIP includes ONNX Runtime 1.22.0, which can [abort at shutdown on macOS](https://github.com/microsoft/onnxruntime/issues/24579). Vigil 1.3.0 includes ONNX Runtime 1.23.2 and the corrected five-preset menu. The native build targets macOS 13.4 or later and includes the model and FFmpeg 7.1. No Homebrew, Rust installation or network connection is required to run the packaged app.
 
 ## Install and use
 

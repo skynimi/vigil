@@ -6,7 +6,7 @@ The new vocabulary includes broad and specific labels that can overlap. Coverage
 
 ## Mac installation
 
-Build this edition with `bash macos/build.sh` on macOS 13.3 or later. See [macOS installation, build and verification](MACOS.md) for camera permissions, Core ML and the Mac build scripts.
+Build this edition with `bash macos/build.sh` on macOS 13.4 or later. See [macOS installation, build and verification](MACOS.md) for camera permissions, Core ML and the Mac build scripts.
 
 ## Run the Windows portable build
 
