@@ -10,7 +10,8 @@ plutil -lint "$c/Info.plist"
 ff="$c/Helpers/ffmpeg"
 "$ff" -v error -f lavfi -i testsrc2=size=1280x720 -frames:v 1 "$tmp/input.png"
 "$c/MacOS/Vigil" --bench "$tmp/input.png" 320 cpu "$tmp/cpu.txt" export
-test -s "$tmp/cpu.png"
+grep -Fq '320 | CPU | 100 frames |' "$tmp/cpu.txt"
+"$ff" -v error -xerror -i "$tmp/cpu.png" -f null -
 "$ff" -v error -xerror -i "$tmp/cpu.mp4" -f null -
 cat "$tmp/cpu.txt"
 echo "CPU inference, PNG export and MP4 decode passed."

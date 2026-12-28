@@ -613,7 +613,8 @@ impl Studio {
                 ui.strong("Model");
                 ui.label("YOLOv8n  ·  Open Images V7  ·  FP32");
                 ui.add_enabled_ui(idle, |ui| {
-                    let names = ["Turbo", "Speed", "Balanced", "Detail", "Precision"];
+                    let names: [&str; SIZES.len()] =
+                        ["Turbo", "Speed", "Balanced", "Detail", "Precision"];
                     let fmt = |n| {
                         format!(
                             "{}    {} × {}",
